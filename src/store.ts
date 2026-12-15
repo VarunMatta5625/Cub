@@ -205,7 +205,8 @@ export const useApp = create<App>((set, get) => ({
     set({ query, listLimit: PAGE_SIZE });
     void get()
       .refresh()
-      .then(() => selectFirstIfNeeded(true));
+      // Typing a search shows its top result, even when the open note matches too, so that Return opens what is shown.
+      .then(() => selectFirstIfNeeded(true, query !== ""));
   },
 
   openNote: (id, opts) => {
@@ -353,13 +354,16 @@ function clearFromPanes(id: string) {
   s.set({ panes: s.panes.map((p) => (p.noteId === id ? { ...p, noteId: null } : p)) });
 }
 
-export function selectFirstIfNeeded(quiet = false) {
+/** The note to show after the list changed: the open one while it is still listed, unless a search wants its top result. */
+export const noteToShow = (ids: string[], current: string | null | undefined, topResult: boolean) =>
+  !topResult && current && ids.includes(current) ? null : (ids[0] ?? null);
+
+export function selectFirstIfNeeded(quiet = false, topResult = false) {
   const { notes, panes, activePane, openNote } = useApp.getState();
   const pane = panes.find((p) => p.id === activePane);
   if (pane?.pdf) return; // a search must not replace the PDF being read
-  const current = pane?.noteId;
-  if (current && notes.some((n) => n.id === current)) return;
-  if (notes[0]) openNote(notes[0].id, { quiet });
+  const id = noteToShow(notes.map((n) => n.id), pane?.noteId, topResult);
+  if (id) openNote(id, { quiet });
 }
 
 useApp.subscribe((s, prev) => {
