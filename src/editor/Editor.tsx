@@ -14,7 +14,7 @@ import { isAbandoned, useApp } from "../store";
 import { dropImage, overImage } from "./imageActions";
 import { pdfMarkdown } from "../lib/pdfAttach";
 import { savePdf } from "../lib/api";
-import { blockAtCursor, exitEmptyQuote, formatCommands, formattingKeymap, insertTemplateBlock } from "./commands";
+import { blockAtCursor, exitEmptyMarker, formatCommands, formattingKeymap, insertTemplateBlock } from "./commands";
 import { completions } from "./complete";
 import { embedWidgets } from "./embedWidgets";
 import { focusDim, typewriter } from "./focus";
@@ -188,7 +188,7 @@ export function Editor({ noteId, active, quiet }: { noteId: string; active: bool
             openTag: (tag) => app().setView("tag", tag),
             noteId,
           }),
-          Prec.highest(keymap.of([{ key: "Enter", run: exitEmptyQuote }])),
+          Prec.highest(keymap.of([{ key: "Enter", run: exitEmptyMarker }])),
           keymap.of([
             ...formattingKeymap,
             { key: "Mod-Alt-f", run: openSearchPanel },

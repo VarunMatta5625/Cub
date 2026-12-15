@@ -179,12 +179,12 @@ const insertCallout: Cmd = (view) => {
   return true;
 };
 
-/** Enter on an empty "> " line leaves the quote, like Enter on an empty list item leaves the list. */
-export const exitEmptyQuote: Cmd = (view) => {
+/** Enter on an empty "> " or "- [ ] " line leaves the quote or list, like Enter on an empty list item does (the markdown extension does not see a bare checkbox as empty). */
+export const exitEmptyMarker: Cmd = (view) => {
   const sel = view.state.selection.main;
   if (!sel.empty) return false;
   const line = view.state.doc.lineAt(sel.head);
-  if (sel.head !== line.to || !/^\s*>[\s>]*$/.test(line.text)) return false;
+  if (sel.head !== line.to || !/^\s*(?:>[\s>]*|(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s*)$/.test(line.text)) return false;
   view.dispatch({ changes: { from: line.from, to: line.to }, selection: { anchor: line.from }, userEvent: "input" });
   return true;
 };
