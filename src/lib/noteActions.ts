@@ -3,7 +3,7 @@ import { editorText, flushNote } from "../editor/registry";
 import type { MenuItem } from "../components/ContextMenu";
 import { api, type Summary } from "./api";
 import { exportHtml, exportMarkdown, printNote } from "./exportNote";
-import { analyze } from "./parse";
+import { analyze, formatTag } from "./parse";
 import { useApp } from "../store";
 import { attachPdf } from "./pdfAttach";
 import { fillTemplate, needsTitle, saveNoteTemplate, type NoteTemplate } from "./noteTemplates";
@@ -27,7 +27,7 @@ export function createFromTemplate(t: NoteTemplate) {
     // Made inside a tag's list, the note takes that tag so that it shows up there.
     void useApp
       .getState()
-      .newNote({ body: view === "tag" && tag ? `${body.trimEnd()}\n\n#${tag.includes(" ") ? tag + "#" : tag}\n` : body })
+      .newNote({ body: view === "tag" && tag ? `${body.trimEnd()}\n\n${formatTag(tag)}\n` : body })
       .catch((e) => useApp.getState().notify(String(e)));
   };
   if (!needsTitle(t.body)) return make("");

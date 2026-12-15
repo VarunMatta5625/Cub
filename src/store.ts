@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, type Counts, type Summary, type TagPair, type ViewKind } from "./lib/api";
-import { analyze } from "./lib/parse";
+import { analyze, formatTag } from "./lib/parse";
 import { forgetSealedPdfs } from "./lib/pdf";
 import { isCardTag } from "./lib/cards";
 import { loadDeck, queue } from "./lib/review";
@@ -237,7 +237,7 @@ export const useApp = create<App>((set, get) => ({
 
   newNote: async (opts) => {
     const { view, tag } = get();
-    const body = opts?.body ?? (view === "tag" && tag ? `\n\n#${tag}` : "");
+    const body = opts?.body ?? (view === "tag" && tag ? `\n\n${formatTag(tag)}` : "");
     const note = await api.create(body, analyze(body));
     await get().refresh();
     get().openNote(note.id, opts);

@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { analyze, countWords, plainText, scan } from "./parse";
+import { analyze, countWords, formatTag, plainText, scan } from "./parse";
 
 const tags = (s: string) => scan(s).filter((t) => t.kind === "tag").map((t) => t.value);
+
+describe("formatTag", () => {
+  it("closes multi-word tags so they parse back to the same tag", () => {
+    expect(formatTag("travel")).toBe("#travel");
+    expect(formatTag("a/b")).toBe("#a/b");
+    expect(formatTag("travel plans")).toBe("#travel plans#");
+    for (const t of ["travel", "a/b", "travel plans", "reading list/to do"]) expect(tags(`note\n\n${formatTag(t)}`)).toEqual([t]);
+  });
+});
 
 describe("tags", () => {
   it("finds simple and nested tags", () => {

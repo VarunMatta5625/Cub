@@ -1,4 +1,4 @@
-import { scan } from "./parse";
+import { formatTag, scan } from "./parse";
 import type { TagPair } from "./api";
 
 export interface TagNode {
@@ -44,7 +44,7 @@ export function rewriteTags(body: string, oldTag: string, newTag: string | null)
       continue;
     }
     const value = newTag + t.value.slice(oldTag.length);
-    out = out.slice(0, t.from) + (/\s/.test(value) ? `#${value}#` : `#${value}`) + out.slice(t.to);
+    out = out.slice(0, t.from) + formatTag(value) + out.slice(t.to);
   }
   return out;
 }

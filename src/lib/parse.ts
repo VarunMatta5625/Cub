@@ -31,6 +31,9 @@ function maskInlineCode(line: string): string {
   return line.replace(/(`+)(?:(?!\1)[\s\S])*?\1/g, (m) => " ".repeat(m.length));
 }
 
+/** How a tag is written in a note: multi-word tags need the closing `#`, or the parser stops at the first space. */
+export const formatTag = (tag: string) => (/\s/.test(tag) ? `#${tag}#` : `#${tag}`);
+
 function tagAt(line: string, i: number): { end: number; tag: string } | null {
   // line[i] === "#" and (i === 0 or preceded by whitespace)
   const rest = line.slice(i + 1);
