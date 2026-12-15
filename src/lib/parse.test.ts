@@ -3,6 +3,16 @@ import { analyze, countWords, formatTag, plainText, scan } from "./parse";
 
 const tags = (s: string) => scan(s).filter((t) => t.kind === "tag").map((t) => t.value);
 
+describe("plainText marks", () => {
+  it("drops emphasis, heading, quote and list marks", () => {
+    expect(plainText("This is **bold**, *it*, _it_ and ~~gone~~ [[Welcome to Cub]].")).toBe("This is bold, it, it and gone Welcome to Cub.");
+    expect(plainText("## Title\n> quoted\n- [ ] task\n* item\n1. one")).toBe("Title\nquoted\ntask\nitem\none");
+  });
+  it("keeps snake_case and arithmetic", () => {
+    expect(plainText("call my_var_name and my_other_var_ and 2*3*4")).toBe("call my_var_name and my_other_var_ and 2*3*4");
+  });
+});
+
 describe("formatTag", () => {
   it("closes multi-word tags so they parse back to the same tag", () => {
     expect(formatTag("travel")).toBe("#travel");
