@@ -2,11 +2,10 @@
   <img src="docs/icon.png" width="96" alt="Cub icon">
 </p>
 
-<h1 align="center">R_Cub</h1>
+<h1 align="center">Cub</h1>
 
 <p align="center">
-  <b>Cub</b>: a fast, private markdown notes app for the Mac, in the spirit of Bear, with real LaTeX built in.<br>
-  The <b>R</b> stands for <i>Reverse made</i>: the app was built by working backwards from what a great Mac notes app feels like.
+  <b>Cub</b>: a fast, private markdown notes app for the Mac, in the spirit of Bear, with real LaTeX built in.
 </p>
 
 <p align="center">
