@@ -104,7 +104,7 @@ input[type="range"] { accent-color: var(--accent); padding: 0; }
 .pane-divider:hover, .pane-divider:active { background-color: var(--accent); background-clip: content-box; }
 .app.focus .pane-divider { display: none; }
 .pane-head { height: 52px; flex: none; display: flex; align-items: center; gap: 2px; padding: 8px 10px 0 12px; }
-.pane-head.clear-traffic { padding-left: 88px; }
+.pane-head.clear-traffic, .list-head.clear-traffic { padding-left: 88px; }
 .pane-title { flex: 1; min-width: 0; text-align: center; font-weight: 600; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; }
 .pane.multi:not(.active) .pane-head { opacity: .55; }
 .pane.multi.active::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 3; }
@@ -134,6 +134,7 @@ input[type="range"] { accent-color: var(--accent); padding: 0; }
 .menu-sep { height: 1px; background: var(--border); margin: 4px 6px; }
 .overlay { position: fixed; inset: 0; background: var(--overlay); z-index: 90; display: flex; align-items: flex-start; justify-content: center; padding-top: 14vh; }
 .dialog { background: var(--bg-side); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); width: 520px; max-width: 92vw; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.dialog:focus, .dialog:focus-visible { outline: none; }
 .dialog.small { width: 400px; } .dialog h3 { margin: 0; font-size: 15px; } .dialog label { color: var(--text-dim); }
 .dialog input { -webkit-user-select: text; user-select: text; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }

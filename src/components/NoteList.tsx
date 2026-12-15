@@ -62,6 +62,7 @@ export function NoteList() {
   const panes = useApp((s) => s.panes);
   const activePane = useApp((s) => s.activePane);
   const newNote = useApp((s) => s.newNote);
+  const sidebarOpen = useApp((s) => s.sidebarOpen);
   const trashCount = useApp((s) => s.counts.trash);
   const active = panes.find((p) => p.id === activePane)?.noteId;
   const open = new Set(panes.map((p) => p.noteId));
@@ -81,7 +82,7 @@ export function NoteList() {
   const title = view === "tag" ? "#" + tag : VIEW_TITLES[view];
   return (
     <section className="list">
-      <div className="list-head" data-tauri-drag-region>
+      <div className={"list-head" + (sidebarOpen ? "" : " clear-traffic")} data-tauri-drag-region>
         <div className="list-title" data-tauri-drag-region>
           {title}
         </div>

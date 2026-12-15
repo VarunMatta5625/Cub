@@ -13,7 +13,7 @@ function PaneHeader({ pane, index, summary }: { pane: Pane; index: number; summa
   const multi = s.panes.length > 1;
   const canSplit = s.panes.length < MAX_PANES;
   return (
-    <div className={"pane-head" + (index === 0 && !s.sidebarOpen ? " clear-traffic" : "")} data-tauri-drag-region>
+    <div className={"pane-head" + (index === 0 && !s.sidebarOpen && !s.listOpen ? " clear-traffic" : "")} data-tauri-drag-region>
       {index === 0 && (
         <>
           <button className={"icon-btn" + (s.sidebarOpen ? "" : " off")} title="Toggle sidebar (⌥⌘S)" onClick={() => s.set({ sidebarOpen: !s.sidebarOpen })}>
