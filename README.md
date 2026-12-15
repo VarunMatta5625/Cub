@@ -813,6 +813,10 @@ docs/           README images and the roadmap
 
 **Performance.** The note list loads 80 rows at a time. The Info panel, Settings, template picker, crop tool and export renderer load on first use, the TeX engine only when a note needs it, and the part-of-speech tagger only when syntax highlighting is on.
 
+### Licence of Cub
+
+Cub is free software under the **GNU General Public License, version 3** (see `LICENSE`). Copyright © 2026 Varun Matta. The GPL applies because Cub bundles dvi2html, which is GPL-3.0; the parts below keep their own licences.
+
 ### Licences of bundled parts
 
 The search-by-meaning model, all-MiniLM-L6-v2, is Apache-2.0 and adds about 91 MB.
