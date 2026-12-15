@@ -218,6 +218,10 @@ fn summary_from_row(r: &rusqlite::Row) -> rusqlite::Result<Summary> {
 /// SQLite's `snippet()` takes time with the square of the matches: seconds for one keystroke in a note
 /// holding a textbook. Beyond this many characters the excerpt is cut here instead.
 const SNIPPET_LIMIT: usize = 100_000;
+/// The marks around a search hit in a snippet. They are private-use characters: the indexed text can hold control
+/// characters of its own (OCR_SEP, form feeds), and sharing a mark with one made the highlight start in the wrong place.
+const HIT_START: char = '\u{e000}';
+const HIT_END: char = '\u{e001}';
 /// Stands in for the snippet of such a note until it is cut.
 const LONG_NOTE: &str = "\u{3}";
 
@@ -231,7 +235,7 @@ fn excerpt(text: &str, term: &str) -> Option<String> {
     let clean = |s: &str| s.replace(['\n', '\u{c}', '\u{1}'], " ");
     let from = text[..at].char_indices().rev().nth(40).map_or(0, |(i, _)| i);
     let to = text[end..].char_indices().nth(90).map_or(text.len(), |(i, _)| end + i);
-    Some(format!("…{}\u{1}{}\u{2}{}…", clean(&text[from..at]), clean(&text[at..end]), clean(&text[end..to])))
+    Some(format!("…{}{HIT_START}{}{HIT_END}{}…", clean(&text[from..at]), clean(&text[at..end]), clean(&text[end..to])))
 }
 
 fn like_escape(s: &str) -> String {
@@ -692,8 +696,11 @@ impl Store {
             (
                 SUMMARY_COLS.replace(
                     "n.snippet",
-                    // PDF pages are joined with a form feed, which would show as a box.
-                    &format!("CASE WHEN length(notes_fts.body) > {SNIPPET_LIMIT} THEN char(3) ELSE COALESCE(NULLIF(replace(snippet(notes_fts, 1, char(1), char(2), '…', 14), char(12), ' '), ''), n.snippet) END"),
+                    // PDF pages are joined with a form feed, and image text follows OCR_SEP: both would show as a box.
+                    &format!(
+                        "CASE WHEN length(notes_fts.body) > {SNIPPET_LIMIT} THEN char(3) ELSE COALESCE(NULLIF(replace(replace(snippet(notes_fts, 1, char({}), char({}), '…', 14), char(12), ' '), char(1), ' '), ''), n.snippet) END",
+                        HIT_START as u32, HIT_END as u32
+                    ),
                 ),
                 "notes_fts JOIN notes n ON n.rowid = notes_fts.rowid",
                 "n.pinned DESC, bm25(notes_fts, 10.0, 1.0)",
@@ -1101,9 +1108,9 @@ mod tests {
         s.set_attachment_text("b.pdf", &pages).unwrap();
         let started = std::time::Instant::now();
         let hit = |q| s.list(&filter("notes", None, Some(q))).unwrap().remove(0).snippet;
-        assert!(hit("o").contains("\u{1}"), "a single letter matches a hundred thousand times");
+        assert!(hit("o").contains(HIT_START), "a single letter matches a hundred thousand times");
         let found = hit("quokka");
-        assert!(found.contains("\u{1}Quokka\u{2} theorem") && !found.contains('\u{c}'), "{found:?}");
+        assert!(found.contains(&format!("{HIT_START}Quokka{HIT_END} theorem")) && !found.contains('\u{c}'), "{found:?}");
         assert!(started.elapsed().as_secs() < 5, "took {:?}", started.elapsed());
     }
 
@@ -1122,6 +1129,10 @@ mod tests {
         assert_eq!(s.list(&filter("notes", None, Some("pineapple"))).unwrap().len(), 1);
         assert_eq!(s.list(&filter("notes", None, Some("see"))).unwrap().len(), 1);
         assert_eq!(s.list(&filter("notes", None, Some("deadbeef"))).unwrap().len(), 0);
+
+        // The mark of a hit is not confused with the break before the image text.
+        let hit = s.list(&filter("notes", None, Some("receipt"))).unwrap().remove(0).snippet;
+        assert!(hit.contains(&format!("Pineapple {HIT_START}receipt{HIT_END}")) && !hit.contains('\u{1}'), "{hit:?}");
 
         // Re-saving the note keeps the image text in its index entry.
         let mut m2 = m.clone();

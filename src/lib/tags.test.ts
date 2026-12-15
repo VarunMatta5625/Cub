@@ -17,6 +17,12 @@ it("renames a tag and its sub-tags but not lookalikes", () => {
   expect(rewriteTags("#a", "a", "multi word")).toBe("#multi word#");
 });
 
+it("keeps the spelling of the part of a sub-tag that is not renamed", () => {
+  expect(rewriteTags("Tag #ProjectX/DeepLearning", "projectx", "Research")).toBe("Tag #Research/DeepLearning");
+  expect(rewriteTags("#Reading  List/To Do#", "reading list", "books")).toBe("#books/To Do#");
+  expect(rewriteTags("#Work", "work", "Job")).toBe("#Job");
+});
+
 it("removes a tag", () => {
   expect(rewriteTags("hello #gone world", "gone", null)).toBe("hello world");
 });

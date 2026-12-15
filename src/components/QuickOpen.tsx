@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Summary } from "../lib/api";
 import { relTime } from "../lib/format";
+import { rankByTitle } from "../lib/quickOpen";
 import { useApp } from "../store";
 import { Overlay } from "./Overlay";
 
@@ -16,7 +17,7 @@ export function QuickOpen({ split }: { split: boolean }) {
     const t = setTimeout(() => {
       api.list({ view: "all", query: q }).then((r) => {
         if (!stale) {
-          setItems(r.slice(0, 50));
+          setItems(rankByTitle(r, q).slice(0, 50));
           setSel(0);
         }
       });

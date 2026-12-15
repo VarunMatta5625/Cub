@@ -509,13 +509,13 @@ x: -10 .. 10
 
 Expressions follow the calculator's rules (see [Calculations](#calculations)): the same units, constants and functions, and a plot can use names from `calc` blocks above it. A unit written on one number of a slider or range applies to the rest of it.
 
-On the plot, drag to pan, pinch or use **−** and **+** to zoom, and point to read values. Scrolling still scrolls the note. **Reset** returns to what the block says; **Save values** writes the slider positions into it (undo works). Export and print show a still picture of what is on screen. Slider positions and zoom that are not saved last until you quit, and start again if you edit the block.
+On the plot, drag to pan, use **−** and **+** to zoom (trackpad pinch is untried in the packaged app), and point to read values. Scrolling still scrolls the note. **Reset** returns to what the block says; **Save values** writes the slider positions into it (undo works). Export and print show a still picture of what is on screen. Slider positions and zoom that are not saved last until you quit, and start again if you edit the block.
 
 Only curves of one variable are drawn: no parametric, polar, data points or 3D (for fixed figures of those, use pgfplots below).
 
 ## 8. Read and annotate PDFs
 
-1. **Attach it:** drag or paste a PDF into a note, or use File → **Attach PDF…** (also in the note's ⋯ menu). A new PDF shows its first page.
+1. **Attach it:** paste a PDF into a note, drag one in from Finder (not yet tried in the packaged app), or use File → **Attach PDF…** (also in the note's ⋯ menu). A new PDF shows its first page.
 2. **Open it:** click the page to read the whole PDF beside your note.
 3. **Mark it:** select a sentence and press **H** to highlight it.
 4. **Keep what matters:** press **Quote** to put the highlighted text in your note, with a link back to its page.
@@ -549,7 +549,7 @@ Click a page (or **Open**) to open the PDF in a pane beside the note: continuous
 | Delete | Click an annotation and press ⌫, or use the list |
 | Undo, redo | ⌘Z, ⇧⌘Z |
 
-Annotations are kept beside the PDF, which is never modified, and appear everywhere that page is shown. The **Annotations** list jumps to each one. **Export annotated copy** writes a new PDF with standard annotations that Preview can read.
+Annotations are kept beside the PDF, which is never modified, and appear everywhere that page is shown. The **Annotations** list jumps to each one. **Export annotated copy** writes a new PDF with standard annotations, which Preview should be able to read (not yet checked in Preview).
 
 There is no freehand drawing.
 
@@ -615,7 +615,7 @@ Progress is stored in the database, synced and backed up. It survives edits to t
 
 A lock uses Argon2id key derivation and AES-256-GCM encryption. The text is encrypted on disk and in sync, left out of search, and its earlier versions are deleted. Pictures and files the note no longer shows, such as the original of a cropped picture, are **permanently deleted**, unless another unlocked note uses them.
 
-Opt in to **Touch ID** and the password is kept in your login keychain, released only after the Touch ID or Mac password prompt.
+Opt in to **Touch ID** and the password is kept in your login keychain, released only after the Touch ID or Mac password prompt. (The finger press itself has not yet been tried in the packaged app.)
 
 <p align="center">
   <img src="docs/screenshots/locked.png" alt="A locked note asking for its password">
@@ -642,6 +642,8 @@ Everything lives on your Mac. Cub makes no accounts and sends no analytics. It r
 - **Manual backup**: Settings → Back up database. The attached pictures and PDFs are copied to a folder beside it. Automatic backups hold the database only.
 
 ### Sync between Macs
+
+*Not yet tried between two real Macs; the merge rules below are covered by tests.*
 
 1. On the first Mac, open Settings (⌘,) → **Choose folder…** and pick a folder that is already shared between your Macs (iCloud Drive, Dropbox, Syncthing and so on).
 2. On the other Mac, choose the same folder.
@@ -765,7 +767,8 @@ Open Settings with **⌘,**.
 - Password-protected PDFs are not supported.
 - While the cursor is inside a math or calc block, a click further down can land a line off; clicking again corrects it.
 - The floating PDF layouts rely on an internal part of CodeMirror; after upgrading it, check that scrolling past a floating page does not jump.
-- Quit with ⌘Q so pending edits are saved.
+- Quit with ⌘Q so pending edits are saved. If a save fails (the database is locked, say), Cub retries a few times; text it could not save is still in the open note, so keep the window open until the message stops.
+- **Not yet tried in the packaged app:** a Touch ID finger press, pinching on a plot with a trackpad, sync between two real Macs, dragging a PDF in from Finder, and opening an exported annotated PDF in Preview. The code and unit tests for each exist, and the other ways of doing the same thing (the password prompt, the − and + buttons, one Mac, **Attach PDF…**) have been tried. See `docs/ROADMAP.md`.
 - Automatic daily backups do not include pictures or PDFs. Use the manual backup, or back up the data folder.
 
 ## For developers
@@ -811,6 +814,10 @@ docs/           README images and the roadmap
 ```
 
 **Performance.** The note list loads 80 rows at a time. The Info panel, Settings, template picker, crop tool and export renderer load on first use, the TeX engine only when a note needs it, and the part-of-speech tagger only when syntax highlighting is on.
+
+### Licence of Cub
+
+Cub is free software under the **GNU General Public License, version 3** (see `LICENSE`). Copyright © 2026 Varun Matta. The GPL applies because Cub bundles dvi2html, which is GPL-3.0; the parts below keep their own licences.
 
 ### Licences of bundled parts
 

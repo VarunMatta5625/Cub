@@ -8,13 +8,13 @@ import { useEffect, useRef, useState } from "react";
 import { typingElsewhere } from "../lib/focus";
 import { api } from "../lib/api";
 import { linkTargets, resolveLink } from "../lib/embeds";
-import { analyze, isBlank } from "../lib/parse";
+import { analyze } from "../lib/parse";
 import { useSettings } from "../lib/settings";
-import { useApp } from "../store";
+import { isAbandoned, useApp } from "../store";
 import { dropImage, overImage } from "./imageActions";
 import { pdfMarkdown } from "../lib/pdfAttach";
 import { savePdf } from "../lib/api";
-import { blockAtCursor, exitEmptyQuote, formatCommands, formattingKeymap, insertTemplateBlock } from "./commands";
+import { blockAtCursor, exitEmptyMarker, formatCommands, formattingKeymap, insertTemplateBlock } from "./commands";
 import { completions } from "./complete";
 import { embedWidgets } from "./embedWidgets";
 import { focusDim, typewriter } from "./focus";
@@ -25,14 +25,15 @@ import { hideSyntax, interactions, livePreview } from "./livePreview";
 import { plotWidgets } from "./plotWidgets";
 import { posHighlight } from "./pos";
 import { tableWidgets } from "./tableWidget";
-import { registerEditor, useLiveText } from "./registry";
+import { createSaver } from "./autosave";
+import { dropUnsaved, keepUnsaved, registerEditor, takeUnsaved, useLiveText } from "./registry";
 import { LockScreen } from "../components/LockScreen";
 
 type Load =
   | { status: "loading" }
   | { status: "error"; msg: string }
   | { status: "locked"; title: string }
-  | { status: "ready"; body: string; locked: boolean };
+  | { status: "ready"; body: string; locked: boolean; restored: boolean };
 
 const SAVE_DELAY = 250;
 
@@ -99,12 +100,14 @@ export function Editor({ noteId, active, quiet }: { noteId: string; active: bool
       try {
         const n = await api.get(noteId);
         if (cancelled) return;
-        if (!n.locked) return setLoad({ status: "ready", body: n.body, locked: false });
+        // Text from an earlier editor whose save failed is newer than the database copy.
+        const unsaved = takeUnsaved(noteId);
+        if (!n.locked) return setLoad({ status: "ready", body: unsaved ?? n.body, locked: false, restored: unsaved !== null });
         const pw = useApp.getState().passwords[noteId];
         if (pw) {
           try {
             const body = await api.unlock(noteId, pw);
-            if (!cancelled) setLoad({ status: "ready", body, locked: true });
+            if (!cancelled) setLoad({ status: "ready", body: unsaved ?? body, locked: true, restored: unsaved !== null });
             return;
           } catch {
             useApp.getState().setPassword(noteId, null);
@@ -129,27 +132,27 @@ export function Editor({ noteId, active, quiet }: { noteId: string; active: bool
     const locked = initial.locked;
     const app = useApp.getState;
     const s = useSettings.getState();
-    let dirty = false;
-    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    let closedText: string | null = null; // set once the editor is gone, for retries of a failed save
     let liveTimer: ReturnType<typeof setTimeout> | undefined;
-    let chain: Promise<void> = Promise.resolve();
 
     // Live text feeds the inspector and focus bar only; skip the copy while neither is showing.
     const liveWanted = () => app().inspectorOpen || app().focus;
 
-    const save = (): Promise<void> => {
-      clearTimeout(saveTimer);
-      if (!dirty) return chain;
-      dirty = false;
-      const text = view.state.doc.toString();
-      const meta = analyze(text);
-      const pw = locked ? app().passwords[noteId] : undefined;
-      chain = chain
-        .then(() => (locked && !pw ? Promise.reject("note is locked") : api.save(noteId, text, meta, pw)))
-        .then(() => app().refreshSoon())
-        .catch((e) => app().notify(`Save failed: ${e}`));
-      return chain;
-    };
+    // The note stays dirty until a write succeeds; a failed one is retried.
+    const saver = createSaver({
+      read: () => closedText ?? view.state.doc.toString(),
+      write: (text) => {
+        const pw = locked ? app().passwords[noteId] : undefined;
+        return locked && !pw ? Promise.reject("note is locked") : api.save(noteId, text, analyze(text), pw);
+      },
+      onSaved: () => {
+        if (closedText !== null) dropUnsaved(noteId, saver);
+        app().refreshSoon();
+      },
+      onError: (e, giveUp) =>
+        app().notify(giveUp ? `Save failed: ${e}. Still unsaved; it is tried again on the next edit.` : `Save failed, retrying: ${e}`),
+    });
+    const save = saver.flush;
 
     const view = new EditorView({
       parent: host.current,
@@ -185,7 +188,7 @@ export function Editor({ noteId, active, quiet }: { noteId: string; active: bool
             openTag: (tag) => app().setView("tag", tag),
             noteId,
           }),
-          Prec.highest(keymap.of([{ key: "Enter", run: exitEmptyQuote }])),
+          Prec.highest(keymap.of([{ key: "Enter", run: exitEmptyMarker }])),
           keymap.of([
             ...formattingKeymap,
             { key: "Mod-Alt-f", run: openSearchPanel },
@@ -214,9 +217,7 @@ export function Editor({ noteId, active, quiet }: { noteId: string; active: bool
           }),
           EditorView.updateListener.of((u) => {
             if (!u.docChanged) return;
-            dirty = true;
-            clearTimeout(saveTimer);
-            saveTimer = setTimeout(() => void save(), SAVE_DELAY);
+            saver.touch(SAVE_DELAY);
             if (liveWanted()) {
               clearTimeout(liveTimer);
               liveTimer = setTimeout(() => useLiveText.getState().set(noteId, u.state.doc.toString()), 250);
@@ -226,6 +227,7 @@ export function Editor({ noteId, active, quiet }: { noteId: string; active: bool
       }),
     });
     viewRef.current = view;
+    if (initial.restored) saver.touch(SAVE_DELAY);
     restoreFolds(view, noteId);
     // Dragged images are handled before the editor sees the event: CodeMirror ignores events that start inside a widget,
     // which is exactly where a drop onto another picture lands.
@@ -258,16 +260,22 @@ export function Editor({ noteId, active, quiet }: { noteId: string; active: bool
       clearTimeout(liveTimer);
       useLiveText.getState().drop(noteId);
       const finalText = view.state.doc.toString();
-      void save();
+      const done = save();
       view.destroy();
       viewRef.current = null;
       // Leaving a note: drop its session password; discard it if it was never written to.
-      void chain.then(() => {
+      void done.then(() => {
         const st = app();
+        if (saver.dirty) {
+          // The save failed: keep retrying, and hand the text to the next editor of this note.
+          closedText = finalText;
+          keepUnsaved(noteId, finalText, saver);
+          return;
+        }
         // A PDF viewer opened from the note still needs it unlocked.
         if (st.panes.some((p) => p.noteId === noteId || p.pdf?.noteId === noteId)) return;
         if (locked) st.setPassword(noteId, null);
-        else if (isBlank(finalText)) api.remove(noteId).then(() => st.refreshSoon());
+        else if (isAbandoned(noteId, finalText)) api.remove(noteId).then(() => st.refreshSoon());
       });
     };
   }, [initial, noteId]);
@@ -317,7 +325,7 @@ export function Editor({ noteId, active, quiet }: { noteId: string; active: bool
         onUnlock={async (pw) => {
           const body = await api.unlock(noteId, pw);
           useApp.getState().setPassword(noteId, pw);
-          setLoad({ status: "ready", body, locked: true });
+          setLoad({ status: "ready", body, locked: true, restored: false });
         }}
       />
     );

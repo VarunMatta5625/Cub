@@ -31,6 +31,9 @@ function maskInlineCode(line: string): string {
   return line.replace(/(`+)(?:(?!\1)[\s\S])*?\1/g, (m) => " ".repeat(m.length));
 }
 
+/** How a tag is written in a note: multi-word tags need the closing `#`, or the parser stops at the first space. */
+export const formatTag = (tag: string) => (/\s/.test(tag) ? `#${tag}#` : `#${tag}`);
+
 function tagAt(line: string, i: number): { end: number; tag: string } | null {
   // line[i] === "#" and (i === 0 or preceded by whitespace)
   const rest = line.slice(i + 1);
@@ -102,12 +105,20 @@ function stripInline(s: string): string {
     .trim();
 }
 
-/** Visible text of a note: drops image/link targets and wiki-link brackets, keeps everything else. */
+/** Visible text of a note: drops image/link targets, wiki-link brackets and the marks of bold, italics, headings, quotes and lists. */
 export function plainText(body: string): string {
-  return stripFormats(maskLatex(body, true))
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt: string) => splitAlt(alt).text)
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a, b) => b ?? a);
+  return (
+    stripFormats(maskLatex(body, true))
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt: string) => splitAlt(alt).text)
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/!?\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a, b) => b ?? a)
+      // Line starts first, so that "* item" is a list and not the start of an emphasis.
+      .replace(/^[ \t]*(?:(?:#{1,6}|>)[ \t]+)+/gm, "")
+      .replace(/^([ \t]*)(?:[-*+][ \t]+(?:\[[ xX]\][ \t]+)?|\d+[.)][ \t]+)/gm, "$1")
+      .replace(/(\*\*|~~)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+      // Underscore and single-star marks only count at a word edge: snake_case and __init__ are not emphasis.
+      .replace(/(?<![\w*])(__|\*|_)(?=[^\s*_])(.+?)(?<=[^\s*_])\1(?![\w*])/g, "$2")
+  );
 }
 
 export function analyze(original: string): Meta {

@@ -1,4 +1,4 @@
-import { scan } from "./parse";
+import { formatTag, scan } from "./parse";
 import type { TagPair } from "./api";
 
 export interface TagNode {
@@ -32,6 +32,16 @@ export function buildTree(pairs: TagPair[]): TagNode[] {
 
 const isUnder = (tag: string, base: string) => tag === base || tag.startsWith(base + "/");
 
+/** The text after the first `n` characters of the tag `raw`, counting runs of spaces as one, as the scanner does. */
+function keepAfter(raw: string, n: number): string {
+  let seen = 0;
+  for (let i = 0; i < raw.length; i++) {
+    if (seen === n) return raw.slice(i);
+    if (!/\s/.test(raw[i]) || !/\s/.test(raw[i - 1] ?? "")) seen++;
+  }
+  return "";
+}
+
 /** Rewrites every occurrence of `oldTag` (and its sub-tags) to `newTag`; null removes the tag text. */
 export function rewriteTags(body: string, oldTag: string, newTag: string | null): string {
   let out = body;
@@ -43,8 +53,9 @@ export function rewriteTags(body: string, oldTag: string, newTag: string | null)
       out = out.slice(0, from) + out.slice(t.to);
       continue;
     }
-    const value = newTag + t.value.slice(oldTag.length);
-    out = out.slice(0, t.from) + (/\s/.test(value) ? `#${value}#` : `#${value}`) + out.slice(t.to);
+    // Keep the sub-tag's own spelling: the scanned value is lowercased.
+    const value = newTag + keepAfter(out.slice(t.from + 1, t.to).replace(/#$/, ""), oldTag.length);
+    out = out.slice(0, t.from) + formatTag(value) + out.slice(t.to);
   }
   return out;
 }

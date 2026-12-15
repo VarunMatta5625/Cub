@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { api, type Counts, type Summary, type TagPair, type ViewKind } from "./lib/api";
-import { analyze } from "./lib/parse";
+import { analyze, formatTag, isBlank } from "./lib/parse";
 import { forgetSealedPdfs } from "./lib/pdf";
 import { isCardTag } from "./lib/cards";
 import { loadDeck, queue } from "./lib/review";
@@ -205,7 +205,8 @@ export const useApp = create<App>((set, get) => ({
     set({ query, listLimit: PAGE_SIZE });
     void get()
       .refresh()
-      .then(() => selectFirstIfNeeded(true));
+      // Typing a search shows its top result, even when the open note matches too, so that Return opens what is shown.
+      .then(() => selectFirstIfNeeded(true, query !== ""));
   },
 
   openNote: (id, opts) => {
@@ -237,8 +238,9 @@ export const useApp = create<App>((set, get) => ({
 
   newNote: async (opts) => {
     const { view, tag } = get();
-    const body = opts?.body ?? (view === "tag" && tag ? `\n\n#${tag}` : "");
+    const body = opts?.body ?? (view === "tag" && tag ? `\n\n${formatTag(tag)}` : "");
     const note = await api.create(body, analyze(body));
+    if (opts?.body === undefined && body) markStarted(note.id, body);
     await get().refresh();
     get().openNote(note.id, opts);
   },
@@ -353,13 +355,22 @@ function clearFromPanes(id: string) {
   s.set({ panes: s.panes.map((p) => (p.noteId === id ? { ...p, noteId: null } : p)) });
 }
 
-export function selectFirstIfNeeded(quiet = false) {
+/** The text a new note started with when the tag being viewed was added for it, by note id. */
+const startedWith = new Map<string, string>();
+export const markStarted = (id: string, body: string) => void startedWith.set(id, body);
+/** True for a note that is empty, or holds only the tag that was added when it was created. */
+export const isAbandoned = (id: string, text: string) => isBlank(text) || startedWith.get(id) === text;
+
+/** The note to show after the list changed: the open one while it is still listed, unless a search wants its top result. */
+export const noteToShow = (ids: string[], current: string | null | undefined, topResult: boolean) =>
+  !topResult && current && ids.includes(current) ? null : (ids[0] ?? null);
+
+export function selectFirstIfNeeded(quiet = false, topResult = false) {
   const { notes, panes, activePane, openNote } = useApp.getState();
   const pane = panes.find((p) => p.id === activePane);
   if (pane?.pdf) return; // a search must not replace the PDF being read
-  const current = pane?.noteId;
-  if (current && notes.some((n) => n.id === current)) return;
-  if (notes[0]) openNote(notes[0].id, { quiet });
+  const id = noteToShow(notes.map((n) => n.id), pane?.noteId, topResult);
+  if (id) openNote(id, { quiet });
 }
 
 useApp.subscribe((s, prev) => {
