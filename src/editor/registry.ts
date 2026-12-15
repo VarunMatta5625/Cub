@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { FormatId } from "./commands";
+import type { Saver } from "./autosave";
 
 interface Handle {
   getText: () => string;
@@ -32,7 +33,22 @@ export const publishLive = (noteId: string) => {
   if (t !== undefined) useLiveText.getState().set(noteId, t);
 };
 export const flushNote = (noteId: string) => editors.get(noteId)?.flush() ?? Promise.resolve();
-export const flushAll = () => Promise.all([...editors.values()].map((h) => h.flush()));
+export const flushAll = () => Promise.all([...editors.values(), ...[...unsaved.values()].map((u) => u.saver)].map((h) => h.flush())).then(() => {});
+
+/** Text of a closed editor whose last save failed. It is retried, and handed to the next editor of that note. */
+const unsaved = new Map<string, { text: string; saver: Saver }>();
+export const keepUnsaved = (noteId: string, text: string, saver: Saver) => void unsaved.set(noteId, { text, saver });
+export const dropUnsaved = (noteId: string, saver: Saver) => {
+  if (unsaved.get(noteId)?.saver === saver) unsaved.delete(noteId);
+};
+/** Takes over a failed save: stops its retries and returns the text, or null when there is none. */
+export const takeUnsaved = (noteId: string) => {
+  const u = unsaved.get(noteId);
+  if (!u) return null;
+  unsaved.delete(noteId);
+  u.saver.cancel();
+  return u.text;
+};
 export const execFormat = (noteId: string, id: FormatId) => editors.get(noteId)?.exec(id) ?? false;
 export const insertBlock = (noteId: string, info: string, body: string) => editors.get(noteId)?.insertBlock(info, body) ?? false;
 export const blockAtCursor = (noteId: string) => editors.get(noteId)?.blockAtCursor() ?? null;
