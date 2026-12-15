@@ -1,6 +1,6 @@
 import { Lock, Pin, Plus, Search, X } from "lucide-react";
 import { Fragment, memo, useEffect, useRef } from "react";
-import { relTime } from "../lib/format";
+import { relTime, splitHits } from "../lib/format";
 import { useRelated } from "../lib/meaning";
 import { confirmEmptyTrash } from "../lib/trash";
 import { noteMenu } from "../lib/noteActions";
@@ -8,13 +8,10 @@ import type { Summary } from "../lib/api";
 import { useApp } from "../store";
 import { showMenuAt } from "./ContextMenu";
 
-// The backend wraps search hits in \x01 ... \x02.
 function Snippet({ text }: { text: string }) {
   return (
     <>
-      {text.split(/(\x01[^\x02]*\x02)/).map((part, i) =>
-        part.startsWith("\x01") ? <mark key={i}>{part.slice(1, -1)}</mark> : <Fragment key={i}>{part}</Fragment>,
-      )}
+      {splitHits(text).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <Fragment key={i}>{p.text}</Fragment>))}
     </>
   );
 }
