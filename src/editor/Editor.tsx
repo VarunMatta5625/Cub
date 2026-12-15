@@ -8,9 +8,9 @@ import { useEffect, useRef, useState } from "react";
 import { typingElsewhere } from "../lib/focus";
 import { api } from "../lib/api";
 import { linkTargets, resolveLink } from "../lib/embeds";
-import { analyze, isBlank } from "../lib/parse";
+import { analyze } from "../lib/parse";
 import { useSettings } from "../lib/settings";
-import { useApp } from "../store";
+import { isAbandoned, useApp } from "../store";
 import { dropImage, overImage } from "./imageActions";
 import { pdfMarkdown } from "../lib/pdfAttach";
 import { savePdf } from "../lib/api";
@@ -275,7 +275,7 @@ export function Editor({ noteId, active, quiet }: { noteId: string; active: bool
         // A PDF viewer opened from the note still needs it unlocked.
         if (st.panes.some((p) => p.noteId === noteId || p.pdf?.noteId === noteId)) return;
         if (locked) st.setPassword(noteId, null);
-        else if (isBlank(finalText)) api.remove(noteId).then(() => st.refreshSoon());
+        else if (isAbandoned(noteId, finalText)) api.remove(noteId).then(() => st.refreshSoon());
       });
     };
   }, [initial, noteId]);
